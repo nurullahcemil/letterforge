@@ -1,3 +1,4 @@
+import { FAMILIES, familyOf, typeName } from './families';
 import './style.css';
 import { FONTS } from './fonts';
 import { Viewer, CHECK_OVERHANG_DEG, CHECK_THIN_MM, type CheckResult } from './viewer';
@@ -1493,7 +1494,7 @@ $('#run-check').addEventListener('click', () => ($('#check') as HTMLButtonElemen
 // ---------- step-by-step configurator: Idea → Words → Font → Shape → Size → Colours & print ----------
 type StepId = 'idea' | 'words' | 'font' | 'shape' | 'size' | 'finish';
 const STEPS: { id: StepId; label: string; title: string; help: string }[] = [
-  { id: 'idea', label: 'Idea', title: 'What are you making?', help: 'Pick a style, or start from one of the ideas.' },
+  { id: 'idea', label: 'Idea', title: 'What are you making?', help: 'Pick a kind and a type, or start from one of the ideas.' },
   { id: 'words', label: 'Words', title: 'Your words', help: 'Type what it should say. Each line is a new line on the model.' },
   { id: 'font', label: 'Font', title: 'Font', help: 'Tap a font to try it. Click a letter on the model to change just that letter.' },
   { id: 'shape', label: 'Shape', title: 'Shape', help: 'The main choices for this style. More options are at the bottom.' },
@@ -1553,14 +1554,9 @@ $('#step-next').addEventListener('click', () => {
 function renderSummary(sizeText: string, plates: string) {
   const fontName = FONTS.find((f) => f.key === fontKey)?.label ?? fontKey.replace(/^gf:/, '').split(':')[0];
   const colours = new Set(lastParts.filter((p) => !p.previewOnly).map((p) => p.color.toLowerCase())).size;
-  const items = [PRESETS[params.style].label, noText() ? '' : fontName, sizeText, plates, colours > 1 ? `${colours} colours` : '1 colour'].filter(Boolean);
+  const items = [typeName(params.style), noText() ? '' : fontName, sizeText, plates, colours > 1 ? `${colours} colours` : '1 colour'].filter(Boolean);
   $('#summary').innerHTML = items.map((t) => `<span>${escapeHtml(t)}</span>`).join('');
 }
-$('#style-change').addEventListener('click', () => {
-  const grid = $('#styles');
-  grid.hidden = !grid.hidden;
-  $('#style-change').textContent = grid.hidden ? 'Change' : 'Close';
-});
 
 /** Load idea number i of the current style: its starting design, then the idea on top. */
 function applyIdea(i: number) {
@@ -1596,21 +1592,28 @@ function renderIdeas() {
 }
 
 function renderStyles() {
-  $('#style-now-ico').innerHTML = ICONS[params.style];
-  $('#style-now-name').textContent = PRESETS[params.style].label;
-  renderIdeas();
-  const host = $('#styles');
-  host.innerHTML = (Object.keys(PRESETS) as Style[])
-    .map(
-      (s) => `<button type="button" class="style ${s === params.style ? 'on' : ''}" data-s="${s}">
-        <img class="pic" src="${ideaThumb(s, 'start')}" alt="" loading="lazy" onerror="this.remove()"><span class="ico ico-${s}" aria-hidden="true">${ICONS[s]}</span>
-        <b>${PRESETS[s].label}</b></button>`,
-    )
+  // what are you making: a family (signs, keychains…), then its type, then an idea
+  const fam = familyOf(params.style);
+  $('#fam-pills').innerHTML = FAMILIES.map((f) => `<button type="button" class="g-chip${f === fam ? ' on' : ''}" data-f="${f.key}">${f.label}</button>`).join('');
+  $('#fam-pills').querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+    b.addEventListener('click', () => {
+      const f = FAMILIES.find((x) => x.key === b.dataset.f)!;
+      if (f !== familyOf(params.style)) selectStyle(f.types[0][0]);
+    }),
+  );
+  $('#fam-blurb').textContent = fam.blurb;
+  $('#styles').innerHTML = fam.types
+    .map(([s, name]) => `<button type="button" class="style ${s === params.style ? 'on' : ''}" data-s="${s}">
+        <img class="pic" src="${ideaThumb(s, 'start')}" alt="" loading="lazy" onerror="this.remove()">
+        <b>${name}</b></button>`)
     .join('');
+  $('#styles').hidden = fam.types.length < 2;
+  $('#types-h').hidden = fam.types.length < 2;
   $('#style-blurb').textContent = PRESETS[params.style].blurb;
-  host.querySelectorAll<HTMLButtonElement>('button.style').forEach((b) =>
+  $('#styles').querySelectorAll<HTMLButtonElement>('button.style').forEach((b) =>
     b.addEventListener('click', () => selectStyle(b.dataset.s as Style)),
   );
+  renderIdeas();
 }
 
 function applyPreset(s: Style) {
@@ -1622,8 +1625,6 @@ function applyPreset(s: Style) {
 }
 
 function selectStyle(s: Style) {
-  $('#styles').hidden = true;
-  $('#style-change').textContent = 'Change';
   if (s === params.style) return;
   applyPreset(s);
   refreshUI();
@@ -2451,13 +2452,7 @@ const STYLE_ORDER = Object.keys(PRESETS) as Style[];
 // (user tried the live-word catalog and asked for the real style pictures back)
 const NO_TEXT_STYLES = new Set<Style>(['lamp', 'mold', 'tile', 'terrace', 'sculpture']);
 // home gallery: one grid of ideas, filtered by kind (calm monochrome look, user: "easy and elegant")
-const KINDS: [string, string, Style[]][] = [
-  ['signs', 'Signs', ['sign', 'duo', 'arrow', 'standee', 'stack', 'stepped', 'ramp']],
-  ['gifts', 'Gifts', ['keychain', 'medallion', 'trophy', 'book']],
-  ['home', 'Home', ['planter', 'terrace', 'lamp', 'sculpture']],
-  ['wall', 'Wall art', ['flower', 'pins', 'lines', 'pyramid', 'topo', 'facet']],
-  ['molds', 'Molds', ['concrete', 'tile', 'mold']],
-];
+const KINDS: [string, string, Style[]][] = FAMILIES.map((f) => [f.key, f.label, f.types.map(([t]) => t)]);
 let homeKind = 'all';
 function renderHomeIdeas() {
   // the first two ideas of every style, each with its real picture
@@ -2468,20 +2463,22 @@ function renderHomeIdeas() {
   const fl = $('#g-filters');
   fl.innerHTML = chips.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === homeKind}" class="g-chip${k === homeKind ? ' on' : ''}" data-kind="${k}">${l} <span>(${count(k)})</span></button>`).join('');
   fl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { homeKind = b.dataset.kind!; renderHomeIdeas(); }));
+  const fam = FAMILIES.find((f) => f.key === homeKind);
+  $('#g-fam').textContent = fam ? fam.blurb : '';
   $('#home-ideas').innerHTML = all
     .filter((x) => homeKind === 'all' || kindOf(x.s) === homeKind)
-    .map(({ s, d, i }) => `<a class="g-card" href="#/new/${s}/${i}"><span class="g-pic"><img src="${ideaThumb(s, i)}" alt="" loading="lazy"></span><span class="g-meta"><b>${escapeHtml(d.name)}</b><small>${escapeHtml(PRESETS[s].label)}</small></span></a>`)
+    .map(({ s, d, i }) => `<a class="g-card" href="#/new/${s}/${i}"><span class="g-pic"><img src="${ideaThumb(s, i)}" alt="" loading="lazy"></span><span class="g-meta"><b>${escapeHtml(d.name)}</b><small>${escapeHtml(typeName(s))}</small></span></a>`)
     .join('');
 }
 
 async function renderHome() {
-  $('#home-styles').innerHTML = KINDS.map(([, l, styles]) => `<div class="g-col"><h3>${l}</h3>${styles.map((st) => `<a href="#/new/${st}"><span>${PRESETS[st].label}</span><small>${escapeHtml(PRESETS[st].blurb.split('. ')[0])}</small></a>`).join('')}</div>`).join('');
+  $('#home-styles').innerHTML = FAMILIES.map((f) => `<div class="g-col"><h3>${f.label}</h3>${f.types.map(([st, name]) => `<a href="#/new/${st}"><span>${name}</span><small>${escapeHtml(PRESETS[st].blurb.split('. ')[0])}</small></a>`).join('')}</div>`).join('');
   renderHomeIdeas();
   const designs = await listDesigns();
   $('#design-count').textContent = designs.length ? String(designs.length) : '';
   const gallery = $('#gallery');
   if (!designs.length) {
-    gallery.innerHTML = `<div class="empty"><b>No saved designs yet.</b><span>Pick a style above, then press <b>Save</b> in the editor. Your designs will appear here.</span></div>`;
+    gallery.innerHTML = `<div class="empty"><b>No saved designs yet.</b><span>Pick an idea above, then press <b>Save</b> in the editor. Your designs will appear here.</span></div>`;
     return;
   }
   const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });

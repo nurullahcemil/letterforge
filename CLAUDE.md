@@ -100,7 +100,13 @@ counts; `homeKind`) → 3-column grid of square cards (`.g-card`, picture greysc
 hover devices, name left, style right) → "Start blank" index (styles listed by kind) → My designs
 (same cards, Import / Export all pills) → footer. Editor: thin 1 px range tracks with hollow round
 thumbs, values right, outlined segmented choices, light pill = main button, uppercase buttons.
-Every style must be in one KINDS group.
+Objects are organised by PURPOSE in `src/families.ts` (user: "better organization … combining them
+if they have similar purposes"): FAMILIES = Signs (sign, duo, standee, arrow, trophy) · Keychains
+(keychain, medallion) · 3D letters (stack, stepped, ramp, topo, facet, pyramid) · Wall art (flower,
+pins, lines) · Planters (planter, terrace) · Home decor (lamp, sculpture, book) · Molds (concrete, tile,
+mold). Each style is a "type" with a short family name (`typeName`). Home filters, card labels,
+"Start blank" and the editor Idea step (Kind pills → Type picture cards → ideas) all read FAMILIES.
+Every new style must be added to one family.
 
 ## Look: "The Flow" redesign (older; overridden) (user's Design canvas, LfD_Home / LfD_Editor)
 - Dark, type-first. Tokens on `:root` in style.css (bg #0A0A0B, panel #0F0F11, card #141416, ink
