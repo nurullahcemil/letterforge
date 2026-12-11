@@ -2450,22 +2450,32 @@ const STYLE_ORDER = Object.keys(PRESETS) as Style[];
 // ---------- home: ideas ready to print (real pictures) + start something new ----------
 // (user tried the live-word catalog and asked for the real style pictures back)
 const NO_TEXT_STYLES = new Set<Style>(['lamp', 'mold', 'tile', 'terrace', 'sculpture']);
+// home gallery: one grid of ideas, filtered by kind (calm monochrome look, user: "easy and elegant")
+const KINDS: [string, string, Style[]][] = [
+  ['signs', 'Signs', ['sign', 'duo', 'arrow', 'standee', 'stack', 'stepped', 'ramp']],
+  ['gifts', 'Gifts', ['keychain', 'medallion', 'trophy', 'book']],
+  ['home', 'Home', ['planter', 'terrace', 'lamp', 'sculpture']],
+  ['wall', 'Wall art', ['flower', 'pins', 'lines', 'pyramid', 'topo', 'facet']],
+  ['molds', 'Molds', ['concrete', 'tile', 'mold']],
+];
+let homeKind = 'all';
 function renderHomeIdeas() {
   // the first two ideas of every style, each with its real picture
-  $('#home-ideas').innerHTML = STYLE_ORDER.flatMap((s) =>
-    (SAMPLES[s] ?? []).slice(0, 2).map((d, i) => {
-      const patch = { ...PRESETS[s].patch, ...d.patch } as Partial<Params>;
-      const a = patch.colorA ?? DEFAULTS.colorA, b = patch.colorB ?? DEFAULTS.colorB;
-      const twoColour = !['facet', 'stack', 'flower', 'pyramid', 'concrete', 'terrace'].includes(s);
-      return `<a class="idea-card" href="#/new/${s}/${i}"><span class="th"><span class="kind">${escapeHtml(PRESETS[s].label)}</span><img src="${ideaThumb(s, i)}" alt="" loading="lazy"></span><span class="meta"><span><b>${escapeHtml(d.name)}</b><small>${escapeHtml(PRESETS[s].blurb.split('. ')[0])}</small></span><span class="dots" aria-label="${twoColour ? 2 : 1} colours"><i style="background:${a}"></i>${twoColour ? `<i style="background:${b}"></i>` : ''}</span></span></a>`;
-    }),
-  ).join('');
+  const all = STYLE_ORDER.flatMap((s) => (SAMPLES[s] ?? []).slice(0, 2).map((d, i) => ({ s, d, i })));
+  const kindOf = (s: Style) => KINDS.find((k) => k[2].includes(s))?.[0] ?? 'signs';
+  const count = (k: string) => (k === 'all' ? all.length : all.filter((x) => kindOf(x.s) === k).length);
+  const chips: [string, string][] = [['all', 'All'], ...KINDS.map(([k, l]) => [k, l] as [string, string])];
+  const fl = $('#g-filters');
+  fl.innerHTML = chips.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === homeKind}" class="g-chip${k === homeKind ? ' on' : ''}" data-kind="${k}">${l} <span>(${count(k)})</span></button>`).join('');
+  fl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { homeKind = b.dataset.kind!; renderHomeIdeas(); }));
+  $('#home-ideas').innerHTML = all
+    .filter((x) => homeKind === 'all' || kindOf(x.s) === homeKind)
+    .map(({ s, d, i }) => `<a class="g-card" href="#/new/${s}/${i}"><span class="g-pic"><img src="${ideaThumb(s, i)}" alt="" loading="lazy"></span><span class="g-meta"><b>${escapeHtml(d.name)}</b><small>${escapeHtml(PRESETS[s].label)}</small></span></a>`)
+    .join('');
 }
 
 async function renderHome() {
-  $('#home-styles').innerHTML = STYLE_ORDER.map(
-    (s) => `<a class="start" href="#/new/${s}"><img class="pic" src="${ideaThumb(s, 'start')}" alt="" loading="lazy" onerror="this.remove()"><span class="ico" aria-hidden="true">${ICONS[s]}</span><b>${PRESETS[s].label}</b><small>${escapeHtml(PRESETS[s].blurb.split('. ')[0])}</small></a>`,
-  ).join('');
+  $('#home-styles').innerHTML = KINDS.map(([, l, styles]) => `<div class="g-col"><h3>${l}</h3>${styles.map((st) => `<a href="#/new/${st}"><span>${PRESETS[st].label}</span><small>${escapeHtml(PRESETS[st].blurb.split('. ')[0])}</small></a>`).join('')}</div>`).join('');
   renderHomeIdeas();
   const designs = await listDesigns();
   $('#design-count').textContent = designs.length ? String(designs.length) : '';
@@ -2477,8 +2487,8 @@ async function renderHome() {
   const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   gallery.innerHTML = designs
     .map(
-      (d) => `<article class="card" data-id="${d.id}">
-        <a class="thumb" href="#/d/${d.id}">${d.thumb ? `<img src="${d.thumb}" alt="" loading="lazy" />` : `<span class="ico">${ICONS[d.params.style] ?? ''}</span>`}</a>
+      (d) => `<article class="card g-card" data-id="${d.id}">
+        <a class="thumb g-pic" href="#/d/${d.id}">${d.thumb ? `<img src="${d.thumb}" alt="" loading="lazy" />` : `<span class="ico">${ICONS[d.params.style] ?? ''}</span>`}</a>
         <div class="meta"><a href="#/d/${d.id}" class="name">${escapeHtml(d.name)}</a><small>${escapeHtml(PRESETS[d.params.style]?.label ?? d.params.style)} · ${fmtDate(d.updated)}</small></div>
         <div class="card-actions"><button type="button" data-act="dup">Duplicate</button><button type="button" data-act="del">Delete</button></div>
       </article>`,

@@ -88,7 +88,21 @@ Regression check used so far: run smoke before and after a change and diff the
 - Empty text no longer crashes (manifold can't take an empty polygon list); pins waves/ripples
   build with no text.
 
-## Look: "The Flow" redesign (user's Design canvas, LfD_Home / LfD_Editor)
+## Look: "Gallery" redesign (current; user: "easy and elegant", inspired by a calm shape-gallery site; own design)
+Replaces the Flow look below (its tokens are overridden by the "Gallery redesign" block at the END of
+style.css). Monochrome, no accent colour: bg #111 / card #181818 / ink #EDEDEB (light: #F1F1EE / #E7E7E3 /
+#161616). Geist only (Geist Mono dropped; `--mono` = Geist). Uppercase letter-spaced outlined pills
+(`.g-chip`, `.g-pill`), chosen = light fill. Logo = an L with a dot (index.html + public/favicon.svg);
+theme toggle = half-filled circle (`.g-tog`).
+Home (`.g-home`): header (brand · Ideas · Start blank · My designs · toggle) → intro "Type a word.
+Print an object." → kind filter pills (`KINDS` in main.ts: Signs / Gifts / Home / Wall art / Molds, with
+counts; `homeKind`) → 3-column grid of square cards (`.g-card`, picture greyscale until hover on
+hover devices, name left, style right) → "Start blank" index (styles listed by kind) → My designs
+(same cards, Import / Export all pills) → footer. Editor: thin 1 px range tracks with hollow round
+thumbs, values right, outlined segmented choices, light pill = main button, uppercase buttons.
+Every style must be in one KINDS group.
+
+## Look: "The Flow" redesign (older; overridden) (user's Design canvas, LfD_Home / LfD_Editor)
 - Dark, type-first. Tokens on `:root` in style.css (bg #0A0A0B, panel #0F0F11, card #141416, ink
   #F4F4F2…#8E8E93, mint accent #5FD3A0, brand tile #2F6B4F, glass HUD). Geist + Geist Mono (mono
   uppercase labels). White pill = main button; mint only for current step + final Download.
