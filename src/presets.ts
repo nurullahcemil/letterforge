@@ -136,6 +136,13 @@ export const PRESETS: Record<Style, StylePreset> = {
     font: 'archivo',
     patch: { colorA: '#efe4d2' },
   },
+  medallion: {
+    label: 'Medallion',
+    blurb: 'A round badge with your words curved along the top and bottom, a heart, star or moon in the middle and little stars. Add a loop and it hangs as an ornament.',
+    text: 'CELESTIAL\nHEART',
+    font: 'archivo',
+    patch: { colorA: '#1E2A4A', colorB: '#F6CE6B', colorC: '#EF6E66', tracking: 0.06 },
+  },
   trophy: {
     label: 'Trophy',
     blurb: 'An award: stacked words or a badge on top, standing in a wooden base you laser-cut and engrave (or a printed base).',
@@ -245,6 +252,11 @@ export const SAMPLES: Record<Style, Sample[]> = {
     { name: 'Knot', text: '', font: 'archivo', patch: { scShape: 'trefoil', scTwist: 2, scWidth: 14, scSize: 140 } },
     { name: 'Wave loops', text: '', font: 'archivo', patch: { scShape: 'lissajous', scWidth: 10, scTwist: 2, scSize: 150, scDepth: 35 } },
     { name: 'Twisted ring', text: '', font: 'archivo', patch: { scShape: 'twist', scTwist: 3, scWidth: 22, scSize: 130 } },
+  ],
+  medallion: [
+    { name: 'Celestial Heart', text: 'CELESTIAL\nHEART', font: 'archivo', patch: {} },
+    { name: 'Sun ornament', text: 'HERE COMES\nTHE SUN', font: 'archivo', patch: { mdEdge: 'sun', mdMotif: 'star', mdLoop: true, mdSize: 90, colorA: '#F6CE6B', colorB: '#1E1E20', colorC: '#EF6E66' } },
+    { name: 'Moon child', text: 'GOOD NIGHT\nMOON', font: 'fredoka', patch: { mdEdge: 'scallop', mdMotif: 'moon', mdLoop: true, mdSize: 80, colorA: '#F4F4F2', colorB: '#4D86E6', colorC: '#F6CE6B' } },
   ],
   trophy: [
     { name: 'Winner 2025', text: 'WINNER\n2025', font: 'archivo', patch: {} },

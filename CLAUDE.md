@@ -126,7 +126,7 @@ mold (no text: candle shape + printable candle mold, `src/mold.ts`), flower (let
 arrow (arrow sign), pyramid (pyramid-tile letters), pins (pin art), lines (line letters),
 concrete (concrete letter molds), tile (no text: star & cross tile mold, `src/tiles.ts`),
 terrace (no text: terrace planter, `src/terrace.ts`), standee (word stand), trophy, sculpture (no text:
-ribbon sculpture, `src/sculpture.ts`).
+ribbon sculpture, `src/sculpture.ts`), medallion (curved-text badge / ornament, `src/medallion.ts`).
 
 ## Trophy (`Builder.trophy`, user photos of award trophies; own designs; user has a laser cutter)
 Top piece printed flat, preview standing in the base (rotated 90° about X like the word stand).
@@ -157,6 +157,18 @@ check (points far apart along the loop must stay > band size apart) warns. Feet:
 (two feet on the infinity were tried and the user went back to one) into the stand base (`woodBase`, shared with the trophy: wood block laser file or printed;
 slot may sit off centre via `slotAt`, base centred under the sculpture; LED groove in front).
 Printed standing with tree supports (note shown). Pictures: 3/4 view.
+
+## Medallion (`src/medallion.ts`, `Builder.medallion`; user: "Celestial Heart… circular text… ornament"; own design)
+First text line curved along the top, the rest joined along the bottom (both read left to right):
+glyph contours densified (≤0.4 mm) and mapped to polar coords, x → angle on the band's middle
+radius, y → radius (top: letters point out; bottom: r = rIn + cap − y, letters point in). A line
+wider than 140° (160° without the side stars, 230° for a single line) shrinks to fit (note).
+Base (colour A) = edge 'circle' | 'scallop' | 'sun' (16 rays, disc 0.78·R) + optional hanging
+loop on top (`mdLoop`); raised colour B = text + rim + two little stars between the words; raised
+colour C = middle motif (heart curve 16sin³t…, 5-point star, crescent moon) sized `mdMotifSize` %
+of the free middle; `mdTextH` 0 = auto (0.17·disc radius). Size section hidden (mdSize instead).
+A slot-together two-disc ornament was considered and NOT built: the crossing disc would split
+every word down the middle.
 
 ## Word stand (`Builder.standee`, user photo of a pink "THANK YOU FOR BEING YOU" desk piece; own design)
 Stacked lines (tight lineSpacing ~1.02) joined into one outline: cs grown by `sdMargin` + bridge

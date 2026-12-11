@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import type { Font } from 'opentype.js';
 import { layoutText, smartLines, type Vec2 } from './text';
 import { buildSculpture } from './sculpture';
+import { bendLine, edgeOutline, circle as circlePts, star as starPts, heart as heartPts, type MedalEdge, type MedalMotif } from './medallion';
 import { buildLamp, LAMP_TURN, type LampParams } from './lamp';
 import { buildMold, type MoldParams } from './mold';
 import { buildTiles, type TileParams } from './tiles';
@@ -11,7 +12,7 @@ import { buildTerrace, type TerraceParams } from './terrace';
 
 const SkeletonBuilder: typeof SS.SkeletonBuilder = (SS as any).SkeletonBuilder ?? (SS as any).default.SkeletonBuilder;
 
-export type Style = 'sign' | 'planter' | 'topo' | 'facet' | 'keychain' | 'duo' | 'stack' | 'stepped' | 'ramp' | 'book' | 'lamp' | 'mold' | 'flower' | 'arrow' | 'pyramid' | 'tile' | 'pins' | 'lines' | 'concrete' | 'terrace' | 'standee' | 'trophy' | 'sculpture';
+export type Style = 'sign' | 'planter' | 'topo' | 'facet' | 'keychain' | 'duo' | 'stack' | 'stepped' | 'ramp' | 'book' | 'lamp' | 'mold' | 'flower' | 'arrow' | 'pyramid' | 'tile' | 'pins' | 'lines' | 'concrete' | 'terrace' | 'standee' | 'trophy' | 'sculpture' | 'medallion';
 
 export interface Params extends LampParams, MoldParams, TileParams, TerraceParams {
   /** Letter flower: letters around a centre like petals. */
@@ -23,6 +24,23 @@ export interface Params extends LampParams, MoldParams, TileParams, TerraceParam
   flMiddle?: number;
   /** Letter flower diameter (mm). */
   flSize?: number;
+  /** Medallion: diameter (mm), base thickness, raised height (mm). */
+  mdSize?: number;
+  mdBase?: number;
+  mdRaise?: number;
+  /** Medallion edge: plain circle, scalloped, or a sun with rays. */
+  mdEdge?: MedalEdge;
+  /** Medallion middle: heart, star, crescent moon or nothing (colour C). */
+  mdMotif?: MedalMotif;
+  /** Medallion: middle motif size, % of the free middle. */
+  mdMotifSize?: number;
+  /** Medallion: text height (mm, 0 = auto). */
+  mdTextH?: number;
+  mdRim?: boolean;
+  /** Medallion: small stars between the top and bottom words. */
+  mdStars?: boolean;
+  /** Medallion: a loop at the top to hang it (ornament). */
+  mdLoop?: boolean;
   /** Ribbon sculpture shape. */
   scShape?: 'infinity' | 'trefoil' | 'lissajous' | 'twist';
   /** Ribbon sculpture: width across (mm). */
@@ -412,7 +430,7 @@ export class Builder {
         layout.lines.push(art.toPolygons() as Vec2[][]);
       }
       // pin art waves and ripples don't need any text
-      const textFree = (p.style === 'pins' && (p.pinMode ?? 'wave') !== 'letters') || p.style === 'sculpture';
+      const textFree = (p.style === 'pins' && (p.pinMode ?? 'wave') !== 'letters') || p.style === 'sculpture' || p.style === 'medallion';
       if (cs.isEmpty() && !textFree) {
         return { parts: [], warnings: ['Type something to get started.'], size: [0, 0, 0], letters: [] };
       }
@@ -483,6 +501,10 @@ export class Builder {
           this.spots = [];
           parts = this.standee(cs, p, warnings);
           break;
+        case 'medallion':
+          this.spots = [];
+          parts = this.medallion(font, p, warnings);
+          break;
         case 'sculpture':
           this.spots = [];
           parts = this.sculpture(font, p, warnings);
@@ -507,7 +529,7 @@ export class Builder {
           parts = this.pins(cs, p, warnings);
           break;
       }
-      if (p.splitBed && p.style !== 'lines' && p.style !== 'concrete' && p.style !== 'standee' && p.style !== 'trophy' && p.style !== 'sculpture') parts = this.splitToBed(parts, p.bedSize, warnings);
+      if (p.splitBed && p.style !== 'lines' && p.style !== 'concrete' && p.style !== 'standee' && p.style !== 'trophy' && p.style !== 'sculpture' && p.style !== 'medallion') parts = this.splitToBed(parts, p.bedSize, warnings);
 
       // Detach manifolds we keep for export from the garbage bin.
       const keep = new Set(parts.filter((x) => !x.previewOnly).map((x) => x.m).filter(Boolean) as Manifold[]);
@@ -1728,6 +1750,75 @@ export class Builder {
       slotW: tabW + 2 * fit, slotT, slotD, lines: [p.tpTitle ?? '', p.tpSub ?? '', p.tpYear ?? ''],
       printY: b.min[1] - slotD - 12,
     }));
+    return parts;
+  }
+
+  /**
+   * Medallion (src/medallion.ts): first text line curved along the top, the rest along the bottom,
+   * a motif in the middle, little stars between the words, a raised rim, a plain / scalloped / sun
+   * edge and an optional hanging loop. Base colour A; text, rim and stars colour B (raised); motif
+   * colour C (raised). Prints flat, no supports.
+   */
+  private medallion(font: Font, p: Params, warnings: string[]): WorkPart[] {
+    const W = this.wasm;
+    const csOf = (loops: Vec2[][]) => this.k(new W.CrossSection(loops as MVec2[][], 'NonZero'));
+    const R = clampN(p.mdSize ?? 100, 30, 400) / 2;
+    const T = clampN(p.mdBase ?? 3, 1, 20);
+    const H = clampN(p.mdRaise ?? 1.2, 0.4, 10);
+    const { loops: edgeLoops, disc: Rd } = edgeOutline(p.mdEdge ?? 'circle', R);
+    let base = csOf(edgeLoops);
+    // rim and the text band inside it
+    const edgeGap = Math.max(1.2, Rd * 0.04);
+    const rimW = p.mdRim !== false ? Math.max(1.4, Rd * 0.03) : 0;
+    const gap = Math.max(1.2, Rd * 0.035);
+    const bandOut = Rd - edgeGap - rimW - (rimW ? gap : 0);
+    const cap = clampN(p.mdTextH || Rd * 0.17, 3, Rd * 0.4);
+    const rIn = bandOut - cap;
+    const raised: CrossSection[] = [];
+    if (rimW) raised.push(this.k(this.k(W.CrossSection.circle(Rd - edgeGap, 240)).subtract(this.k(W.CrossSection.circle(Rd - edgeGap - rimW, 240)))));
+    // text: first line on top, the rest on the bottom
+    const all = (p.text ?? '').replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = all.length > 1 ? [all[0], all.slice(1).join(' ')] : all;
+    const stars = p.mdStars !== false && lines.length > 0;
+    const maxAngle = ((lines.length > 1 ? (stars ? 140 : 160) : 230) * Math.PI) / 180;
+    lines.forEach((line, li) => {
+      const lay = layoutText(font, line, { ...textStyle(p), capHeight: cap, tracking: p.tracking, lineSpacing: 1 });
+      const { loops, scale } = bendLine(lay.contours, cap, rIn, li === 0 ? 'top' : 'bottom', maxAngle);
+      if (scale < 0.98) warnings.push(`"${line}" was made ${Math.round((1 - scale) * 100)}% smaller to fit around. Use a shorter line or a bigger medallion for bigger letters.`);
+      if (loops.length) raised.push(csOf(loops));
+    });
+    if (stars) {
+      const rs = cap * 0.42, rm = rIn + cap / 2;
+      const where = lines.length > 1 ? [0, Math.PI] : [(-30 * Math.PI) / 180, (210 * Math.PI) / 180];
+      for (const a of where) raised.push(csOf([starPts(rm * Math.cos(a), rm * Math.sin(a), rs)]));
+    }
+    // motif in the middle
+    const free = (lines.length ? rIn : bandOut) - gap;
+    const mr = free * clampN(p.mdMotifSize ?? 70, 20, 100) / 100;
+    let motif: CrossSection | null = null;
+    switch (p.mdMotif ?? 'heart') {
+      case 'heart': motif = csOf([heartPts(mr)]); break;
+      case 'star': motif = csOf([starPts(0, 0, mr, 0.42)]); break;
+      case 'moon': {
+        const outer = csOf([circlePts(0, 0, mr, 120)]);
+        const bite = csOf([circlePts(mr * 0.42, mr * 0.22, mr * 0.84, 120)]);
+        motif = this.k(this.k(outer.subtract(bite)).rotate(-15));
+        break;
+      }
+    }
+    // hanging loop on top
+    if (p.mdLoop) {
+      const top = p.mdEdge === 'sun' ? R : p.mdEdge === 'scallop' ? R : R;
+      const lr = Math.max(4.5, R * 0.09);
+      const cy = top + lr * 0.55;
+      base = this.k(base.add(csOf([circlePts(0, cy, lr, 64)])));
+      base = this.k(base.subtract(csOf([circlePts(0, cy, lr * 0.5, 48)])));
+    }
+    const parts: WorkPart[] = [{ name: 'Base', color: p.colorA, m: this.extrude(base, T) }];
+    if (raised.length) parts.push({ name: 'Text and rim', color: p.colorB, m: this.extrude(this.k(W.CrossSection.union(raised)), H, T) });
+    if (motif && !motif.isEmpty()) parts.push({ name: 'Middle', color: p.colorC ?? '#ef6e66', m: this.extrude(motif, H, T) });
+    const D = 2 * R + (p.mdLoop ? Math.max(4.5, R * 0.09) * 1.55 : 0);
+    if (D > p.bedSize - 10) warnings.push(`The medallion is ${Math.round(D)} mm, too big for your ${p.bedSize} mm bed. Make it smaller.`);
     return parts;
   }
 

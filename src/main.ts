@@ -147,6 +147,19 @@ const STYLE_CONTROLS: Record<Style, Control[]> = {
     { kind: 'heading', key: 'style', label: 'Letters' },
     { kind: 'range', key: 'arLetterT', label: 'Letter thickness', min: 0.6, max: 15, step: 0.2, unit: 'mm' },
   ],
+  medallion: [
+    { kind: 'heading', key: 'style', label: 'Medallion' },
+    { kind: 'range', key: 'mdSize', label: 'Size', min: 40, max: 240, step: 1, unit: 'mm', hint: 'Across. The first line of text goes along the top, the second along the bottom.' },
+    { kind: 'select', key: 'mdEdge', label: 'Edge', options: [['circle', 'Circle'], ['scallop', 'Scalloped'], ['sun', 'Sun rays']] },
+    { kind: 'select', key: 'mdMotif', label: 'Middle', options: [['heart', 'Heart'], ['star', 'Star'], ['moon', 'Moon'], ['none', 'Nothing']] },
+    { kind: 'range', key: 'mdMotifSize', label: 'Middle size', min: 20, max: 100, step: 1, unit: '%' },
+    { kind: 'toggle', key: 'mdStars', label: 'Little stars between the words' },
+    { kind: 'toggle', key: 'mdRim', label: 'Raised rim' },
+    { kind: 'toggle', key: 'mdLoop', label: 'Loop to hang it', hint: 'Makes it an ornament for a tree, window or bag.' },
+    { kind: 'range', key: 'mdRaise', label: 'Raised height', min: 0.4, max: 5, step: 0.1, unit: 'mm' },
+    { kind: 'range', key: 'mdBase', label: 'Base thickness', min: 1.2, max: 10, step: 0.2, unit: 'mm' },
+    { kind: 'range', key: 'mdTextH', label: 'Letter height', min: 0, max: 40, step: 0.5, unit: 'mm', hint: '0 = fits the size by itself.' },
+  ],
   sculpture: [
     { kind: 'heading', key: 'style', label: 'Shape' },
     { kind: 'select', key: 'scShape', label: 'Shape', options: [['infinity', 'Infinity'], ['trefoil', 'Knot'], ['lissajous', 'Wave loops'], ['twist', 'Twisted ring']] },
@@ -584,6 +597,7 @@ function sizeKeys(): (keyof Params)[] {
   switch (params.style) {
     case 'flower': return ['flSize'];
     case 'sculpture': return ['scSize'];
+    case 'medallion': return ['mdSize'];
     case 'trophy': return params.tpShape === 'badge' ? ['tpSize'] : ['capHeight'];
     case 'terrace': return ['tgW', 'tgD'];
     case 'mold': return ['moldH', 'moldD'];
@@ -730,7 +744,7 @@ const ADVANCED = new Set<string>([
   'lampWall', 'hubSpokes', 'jointD', 'jointFit', 'socketD', 'lampSeed', 'baseFeet', 'baseRound', 'baseTaper', 'lampTexH', 'shCorner',
   'moldWall', 'moldWick', 'moldPour', 'moldPins', 'moldBolts', 'moldBands', 'moldZig',
   'arRound', 'arBoard', 'arShadowT', 'arLetterT', 'pyBase', 'pinSocket', 'pinFit', 'pinPlate', 'pinSoft', 'pinPad',
-  'lnBase', 'lnFin', 'ccFloor', 'ccWall', 'ccHoleD', 'tgWall', 'tgFloor', 'tgWobble', 'tlWall', 'tlDraft',
+  'lnBase', 'lnFin', 'ccFloor', 'ccWall', 'ccHoleD', 'tgWall', 'tgFloor', 'tgWobble', 'tlWall', 'tlDraft', 'mdBase', 'mdTextH',
 ]);
 let showAdvanced = false;
 
@@ -807,7 +821,7 @@ function renderStyleControls() {
   $('#text-section').hidden = isLamp;
   // no text, no font: the Font tab goes away
   renderStepbar();
-  $('#size-section').hidden = isLamp || params.style === 'flower' || params.style === 'lines'; // the flower has its own Size
+  $('#size-section').hidden = isLamp || params.style === 'flower' || params.style === 'lines' || params.style === 'medallion'; // the flower has its own Size
   // basic settings first; the rarely needed ones sit behind "More options"
   const adv = list.filter((c) => c.kind !== 'heading' && ADVANCED.has(c.key as string));
   let basic = list.filter((c) => !adv.includes(c));
@@ -1448,6 +1462,7 @@ function renderSwatches() {
   const roles: ['colorA' | 'colorB' | 'colorC', string][] = [['colorA', $('#colorA-label').textContent || 'Colour']];
   if ($('#colorB-wrap').style.display !== 'none') roles.push(['colorB', $('#colorB-label').textContent || 'Second colour']);
   if (params.style === 'arrow') roles.push(['colorC', 'Letters']);
+  if (params.style === 'medallion' && params.mdMotif !== 'none') roles.push(['colorC', 'Middle']);
   if (params.style === 'standee' && params.sdStand !== 'none') roles.push(['colorC', 'Stand']);
   if (params.style === 'trophy' && params.tpBase === 'printed') roles.push(['colorC', 'Base']);
   if (params.style === 'sculpture' && params.scBase === 'printed') roles.push(['colorC', 'Base']);
@@ -1654,18 +1669,22 @@ function syncColors() {
     standee: ['Word', 'Letter lines'],
     trophy: ['Trophy', 'Raised text'],
     sculpture: ['Sculpture', '—'],
+    medallion: ['Base', 'Text and rim'],
     tile: ['Mold', 'Master'],
   };
   const [a, b] = labels[params.style];
   $('#colorA-label').textContent = a;
   $('#colorB-label').textContent = b;
   ($('#colorC') as HTMLInputElement).value = params.colorC ?? '#f6efe4';
-  $('#colorC-wrap').style.display = params.style === 'arrow' ? '' : 'none';
+  const showC = params.style === 'arrow' || (params.style === 'medallion' && params.mdMotif !== 'none');
+  $('#colorC-wrap').style.display = showC ? '' : 'none';
+  $('#colorC-label').textContent = params.style === 'medallion' ? 'Middle' : 'Letters';
   $('#colorB-wrap').style.display = ['facet', 'stack', 'flower', 'pyramid', 'concrete', 'terrace'].includes(params.style) || (params.style === 'stepped' && !params.spBase) ? 'none' : '';
   renderSwatches();
 }
 
 const ICONS: Record<Style, string> = {
+  medallion: `<svg viewBox="0 0 48 32"><circle cx="24" cy="16" r="14" fill="currentColor" opacity=".25"/><circle cx="24" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M15 11a10 10 0 0 1 18 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="2 1.2"/><path d="M15 21a10 10 0 0 0 18 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="2 1.2"/><path d="M24 20l-3.5-3.4a2.1 2.1 0 0 1 3.5-2.4 2.1 2.1 0 0 1 3.5 2.4z" fill="currentColor"/></svg>`,
   sculpture: `<svg viewBox="0 0 48 32"><path d="M8 14c0-8 12-8 16 0s16 8 16 0-12-8-16 0-16 8-16 0z" fill="none" stroke="currentColor" stroke-width="3"/><rect x="16" y="25" width="16" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>`,
   trophy: `<svg viewBox="0 0 48 32"><circle cx="24" cy="11" r="9" fill="currentColor" opacity=".3"/><path d="M20 12l3-4 2 5 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 19h6v4h-6z" fill="currentColor"/><rect x="12" y="22" width="24" height="8" rx="1" fill="currentColor"/></svg>`,
   standee: `<svg viewBox="0 0 48 32"><path d="M15 3h18a3 3 0 0 1 3 3v18H12V6a3 3 0 0 1 3-3z" fill="currentColor" opacity=".3"/><path d="M16 8h6M16 13h14M16 18h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="9" y="24" width="30" height="5" rx="2" fill="currentColor"/></svg>`,
