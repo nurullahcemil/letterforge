@@ -59,6 +59,7 @@ const STYLE_CONTROLS: Record<Style, Control[]> = {
     { kind: 'range', key: 'kcBase', label: 'Base thickness', min: 1, max: 5, step: 0.2, unit: 'mm' },
     { kind: 'range', key: 'kcTier', label: 'Outline step', min: 0, max: 3, step: 0.2, unit: 'mm', hint: 'A second, narrower outline layer. 0 = none.' },
     { kind: 'range', key: 'kcText', label: 'Name height', min: 0.4, max: 4, step: 0.2, unit: 'mm', hint: 'Swap filament where the name starts for two colours.' },
+    { kind: 'select', key: 'kcRing', label: 'Ring', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right']] },
     { kind: 'range', key: 'ringHole', label: 'Ring hole', min: 3, max: 10, step: 0.5, unit: 'mm' },
     { kind: 'range', key: 'ringWall', label: 'Ring wall', min: 1, max: 5, step: 0.25, unit: 'mm' },
   ],
@@ -1081,6 +1082,7 @@ const TRACE_CONTROLS: Control[] = [
 function renderArt() {
   const host = $('#art-controls');
   host.innerHTML = '';
+  ($('#art-hint') as HTMLElement).hidden = params.style !== 'keychain';
   if (!params.art) return;
   const head = document.createElement('div');
   head.className = 'art-head';
@@ -1133,7 +1135,8 @@ $('#art-upload').addEventListener('change', async (e) => {
       params.art = await traceImage(file, file.name, params.artThreshold ?? 128, !!params.artInvert);
     }
     // start at about the height of the text
-    params.artSize = Math.round(Math.max(10, params.capHeight * 1.2));
+    // a keychain made from just a picture starts at keychain size
+    params.artSize = params.style === 'keychain' && !params.text.trim() ? 35 : Math.round(Math.max(10, params.capHeight * 1.2));
     params.artX = 0;
     params.artY = 0;
     params.artRot = 0;

@@ -188,6 +188,27 @@ export interface Sample {
   patch: Partial<Params>;
 }
 
+
+/** A sample picture for the keychain idea (own drawing): a cat head, 1 unit tall, centred, y up. */
+function catArt() {
+  const circ = (cx: number, cy: number, r: number, cw = false): [number, number][] => {
+    const q: [number, number][] = [];
+    for (let i = 0; i < 48; i++) {
+      const a = ((cw ? -i : i) / 48) * Math.PI * 2;
+      q.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    return q;
+  };
+  const contours: [number, number][][] = [
+    circ(0, -0.12, 0.38),
+    [[-0.37, 0.0], [-0.1, 0.22], [-0.3, 0.5]],
+    [[0.37, 0.0], [0.3, 0.5], [0.1, 0.22]],
+    circ(-0.14, -0.06, 0.06, true),
+    circ(0.14, -0.06, 0.06, true),
+  ];
+  return { name: 'cat.svg', contours, aspect: 0.76 };
+}
+
 export const SAMPLES: Record<Style, Sample[]> = {
   sign: [
     { name: 'Open sign', text: 'OPEN', font: 'archivo', patch: { capHeight: 45, qrText: '' } },
@@ -210,6 +231,7 @@ export const SAMPLES: Record<Style, Sample[]> = {
   keychain: [
     { name: 'Max', text: 'Max', font: 'fredoka', patch: { capHeight: 18 } },
     { name: 'Noah', text: 'Noah', font: 'pacifico', patch: { capHeight: 16 } },
+    { name: 'Your picture (swap in your SVG)', text: '', font: 'fredoka', patch: { art: catArt(), artSize: 35, kcRing: 'top', colorA: '#26262a', colorB: '#f6ce6b' } },
   ],
   duo: [
     { name: 'Happy Birthday', text: 'BIRTHDAY', font: 'fredoka', patch: { topText: 'Happy', capHeight: 36 } },

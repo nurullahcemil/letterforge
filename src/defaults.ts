@@ -53,6 +53,7 @@ export const DEFAULTS: Params = {
   colorA: '#2b2d2f',
   colorB: '#f4f1ea',
   kcOutline: 3,
+  kcRing: 'left',
   kcBase: 2.4,
   kcTier: 0.8,
   kcText: 1.4,

@@ -170,6 +170,16 @@ of the free middle; `mdTextH` 0 = auto (0.17·disc radius). Size section hidden 
 A slot-together two-disc ornament was considered and NOT built: the crossing disc would split
 every word down the middle.
 
+## Picture keychains (user: "upload a svg and it make a keychain out of it")
+Keychain takes the uploaded artwork (Words step, `#art-upload`; hint `#art-hint` shown only for
+keychain). Empty text + picture → artSize 35 mm on upload. `kcRing` left (default) | top | right:
+text-only + left keeps the old placement exactly; otherwise the ring comes in from outside along the
+middle line until the hole would touch the drawing (0.8 mm clear), bridge clipped to the outline.
+A picture in several pieces is joined into one outline (closing 1.5/3/5/8 mm until one piece).
+The raised layer is cut back 0.6 mm around the ring hole when it reaches it (fixed "Olivia": the O
+hung over the hole; smoke tris 14132 → 14112). Idea "Your picture (swap in your SVG)" = own cat-head
+drawing (`catArt()` in presets.ts) with the ring on top.
+
 ## Word stand (`Builder.standee`, user photo of a pink "THANK YOU FOR BEING YOU" desk piece; own design)
 Stacked lines (tight lineSpacing ~1.02) joined into one outline: cs grown by `sdMargin` + bridge
 (0.25·cap), shrunk back, inner holes dropped (same trick as the backing). Flat back `sdThick`;

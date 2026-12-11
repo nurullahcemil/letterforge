@@ -234,6 +234,8 @@ export interface Params extends LampParams, MoldParams, TileParams, TerraceParam
   colorB: string;
   // keychain
   kcOutline: number;
+  /** Keychain ring: left (default), top or right. */
+  kcRing?: 'left' | 'top' | 'right';
   kcBase: number;
   kcTier: number;
   kcText: number;
@@ -2018,14 +2020,46 @@ export class Builder {
     const bb = base.bounds();
     const midY = (bb.min[1] + bb.max[1]) / 2;
     const ringR = p.ringHole / 2 + p.ringWall;
-    const cx = bb.min[0] + ringR * 0.25;
-    const ring = this.circle(cx, midY, ringR);
-    const bridge = this.rect(cx, midY - ringR * 0.75, cx + ringR + o * 2.5, midY + ringR * 0.75);
-    base = this.k(this.wasm.CrossSection.union([base, ring, bridge]));
+    const side = p.kcRing ?? 'left';
+    const hasArt = !!p.art?.contours?.length;
+    let cx: number, cy: number;
+    if (side === 'left' && !hasArt) {
+      // name tags: the ring just past the first letter (unchanged)
+      cx = bb.min[0] + ringR * 0.25;
+      cy = midY;
+      const bridge = this.rect(cx, midY - ringR * 0.75, cx + ringR + o * 2.5, midY + ringR * 0.75);
+      base = this.k(this.wasm.CrossSection.union([base, this.circle(cx, cy, ringR), bridge]));
+    } else {
+      // pictures (any outline): come in from outside along the middle line until the hole would
+      // touch the drawing, so the ring sits right at its edge, wherever that is
+      const c0: [number, number] = [(bb.min[0] + bb.max[0]) / 2, midY];
+      const dir: [number, number] = side === 'top' ? [0, 1] : side === 'right' ? [1, 0] : [-1, 0];
+      const far = Math.max(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1]) + ringR * 2;
+      const clear = p.ringHole / 2 + 0.8;
+      let t = far;
+      for (; t > 0; t -= 0.5) {
+        const hit = this.k(cs.intersect(this.circle(c0[0] + dir[0] * (t - 0.5), c0[1] + dir[1] * (t - 0.5), clear)));
+        if (hit.area() > 1e-3) break;
+      }
+      cx = c0[0] + dir[0] * t;
+      cy = c0[1] + dir[1] * t;
+      const L = ringR + o * 2.5;
+      const bridge = dir[0] ? this.rect(Math.min(cx, cx - dir[0] * L), cy - ringR * 0.75, Math.max(cx, cx - dir[0] * L), cy + ringR * 0.75) : this.rect(cx - ringR * 0.75, cy - L, cx + ringR * 0.75, cy);
+      base = this.k(this.wasm.CrossSection.union([base, this.circle(cx, cy, ringR), this.k(bridge.intersect(this.k(cs.offset(o + ringR, 'Round'))))]));
+    }
     // close small notches for a smooth silhouette
     const close = Math.max(0.5, o * 0.6);
     base = this.k(this.k(base.offset(close, 'Round')).offset(-close, 'Round'));
-    const hole = this.circle(cx, midY, p.ringHole / 2);
+    // a picture in several pieces: join them with one outline (close the gaps a bit more each time)
+    if (hasArt) {
+      for (const b of [1.5, 3, 5, 8]) {
+        const n = base.decompose();
+        n.forEach((c) => this.k(c));
+        if (n.length <= 1) break;
+        base = this.k(this.k(base.offset(b, 'Round')).offset(-b, 'Round'));
+      }
+    }
+    const hole = this.circle(cx, cy, p.ringHole / 2);
     base = this.k(base.subtract(hole));
     const parts: WorkPart[] = [{ name: 'Base', color: p.colorA, m: this.extrude(base, p.kcBase) }];
     let z = p.kcBase;
@@ -2034,7 +2068,10 @@ export class Builder {
       parts.push({ name: 'Outline step', color: p.colorA, m: this.extrude(tier, p.kcTier, z) });
       z += p.kcTier;
     }
-    parts.push({ name: 'Name', color: p.colorB, m: this.extrude(cs, p.kcText, z) });
+    // keep the raised layer off the ring hole (only cut when it actually reaches it)
+    const keepOut = this.circle(cx, cy, p.ringHole / 2 + 0.6);
+    const raised = this.k(cs.intersect(keepOut)).area() > 1e-6 ? this.k(cs.subtract(keepOut)) : cs;
+    parts.push({ name: (p.text ?? '').trim() ? 'Name' : 'Picture', color: p.colorB, m: this.extrude(raised, p.kcText, z) });
     if (p.ringWall < 1.5) warnings.push('A ring wall under 1.5 mm may snap. Make it thicker.');
     const comps = base.decompose();
     comps.forEach((c) => this.k(c));
